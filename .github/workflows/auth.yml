@@ -1,0 +1,36 @@
+name: Test and deploy DRL OAuth
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: auth-${{ github.ref }}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: node_modules/.bin/wrangler deploy --dry-run
+      - name: Check deployment settings
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env: &credentials
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DRL_GITHUB_CLIENT_ID: ${{ secrets.DRL_GITHUB_CLIENT_ID }}
+          DRL_GITHUB_CLIENT_SECRET: ${{ secrets.DRL_GITHUB_CLIENT_SECRET }}
+          OAUTH_KV_ID: ${{ secrets.OAUTH_KV_ID }}
+        run: node deploy.mjs --check
+      - name: Deploy explicitly from main
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env: *credentials
+        run: npm run deploy

@@ -1,0 +1,17 @@
+{
+  "name": "drl-mcp-auth",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "deploy": "node deploy.mjs"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260730.0",
+    "wrangler": "4.176.0"
+  }
+}
