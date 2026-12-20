@@ -49,11 +49,13 @@ test("GitHub consent, member-only issuance and revocation on refresh", async t =
   async function login() {
     const page = await run("/authorize?"+consent);
     assert.equal(page.status,200);
+    assert.equal(page.headers.get("referrer-policy"),"same-origin");
     const html = await page.text();
     assert.ok(!html.includes("Lab <test>"));
     const handle = html.match(/name="handle" value="([^"]+)"/)[1];
-    const submit = value=>run("/authorize",{method:"POST",headers:{Cookie:value,Origin:issuer,"Content-Type":"application/x-www-form-urlencoded"},
+    const submit = (value, origin=issuer)=>run("/authorize",{method:"POST",headers:{Cookie:value,Origin:origin,"Content-Type":"application/x-www-form-urlencoded"},
       body:new URLSearchParams({handle,decision:"approve"}).toString()});
+    assert.equal((await submit(cookie(page),"https://other.example")).status,403);
     assert.equal((await submit("")).status,400);
     const go = await submit(cookie(page));
     assert.equal(go.status,302);

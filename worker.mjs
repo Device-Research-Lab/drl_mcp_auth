@@ -34,7 +34,8 @@ async function consent(api, request) {
   const {handle, headers} = await api.beginConsent(auth);
   headers.set("Content-Type","text/html; charset=utf-8");
   headers.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
-  headers.set("Referrer-Policy","no-referrer");
+  // Preserve Origin on same-site consent POSTs without leaking query data to GitHub.
+  headers.set("Referrer-Policy","same-origin");
   return new Response(`<!doctype html><meta charset="utf-8"><title>DRL wiki access</title>
     <h1>Allow ${escape(client.clientName)} to read the DRL wiki?</h1>
     <p>${client.clientDomain ? "Client domain: " + escape(client.clientDomain) : "This client supplied its own name. Verify the destination."}</p>
