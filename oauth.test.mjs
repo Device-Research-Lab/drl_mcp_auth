@@ -118,6 +118,10 @@ test("GitHub consent, member-only issuance and revocation on refresh", async t =
   }
   const next=await token({grant_type:"refresh_token",refresh_token:first.refresh_token});
   assert.ok(next.access_token);
+  const renewed=await token({resource:ehs,grant_type:"refresh_token",refresh_token:other.refresh_token});
+  assert.ok(renewed.access_token);
+  assert.match(renewed.scope,/ehs:read/);
   state="pending";
+  assert.equal((await token({resource:ehs,grant_type:"refresh_token",refresh_token:renewed.refresh_token})).error,"invalid_grant");
   assert.equal((await token({grant_type:"refresh_token",refresh_token:next.refresh_token})).error,"invalid_grant");
 });
