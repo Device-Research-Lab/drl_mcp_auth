@@ -14,6 +14,11 @@ test("GitHub consent, member-only issuance and revocation on refresh", async t =
     servers.push({name:"wiki",modules:true,script:wikiBundle.outputFiles[0].text,compatibilityDate:"2026-03-01",
       compatibilityFlags:["nodejs_compat"],serviceBindings:{AUTH_SERVER:"auth"}});
   }
+  const ehs = "https://drl-drl-ehs-mcp-1504835934.drlab-mit.workers.dev/mcp";
+  if (process.env.EHS_ENTRY) {
+    const bundle = await build({entryPoints:[process.env.EHS_ENTRY],bundle:true,write:false,format:"esm",external:["cloudflare:*"]});
+    servers.push({name:"ehs",modules:true,script:bundle.outputFiles[0].text,compatibilityDate:"2026-03-01",serviceBindings:{AUTH_SERVER:"auth"}});
+  }
   const mf = new Miniflare({workers:[{name:"auth",
     modules:true, compatibilityFlags:["global_fetch_strictly_public"], script:bundle.outputFiles[0].text, compatibilityDate:"2026-03-01",
     kvNamespaces:["OAUTH_KV"], bindings:{DRL_GITHUB_CLIENT_ID:"test", DRL_GITHUB_CLIENT_SECRET:"test"},
@@ -52,9 +57,11 @@ test("GitHub consent, member-only issuance and revocation on refresh", async t =
     assert.equal(page.headers.get("referrer-policy"),"same-origin");
     const html = await page.text();
     assert.ok(!html.includes("Lab <test>"));
+    const scope = html.match(/name="scope" value="([^"]+)"/)[1];
+    assert.equal(scope,consent.get("scope"));
     const handle = html.match(/name="handle" value="([^"]+)"/)[1];
     const submit = (value, origin=issuer)=>run("/authorize",{method:"POST",headers:{Cookie:value,Origin:origin,"Content-Type":"application/x-www-form-urlencoded"},
-      body:new URLSearchParams({handle,decision:"approve"}).toString()});
+      body:new URLSearchParams({handle,scope,decision:"approve"}).toString()});
     assert.equal((await submit(cookie(page),"https://other.example")).status,403);
     assert.equal((await submit("")).status,400);
     const go = await submit(cookie(page));
@@ -78,6 +85,20 @@ test("GitHub consent, member-only issuance and revocation on refresh", async t =
   const first=await token({grant_type:"authorization_code",code,redirect_uri:uri,code_verifier:verifier});
   assert.ok(first.access_token && first.refresh_token);
   assert.equal(first.expires_in,3600);
+  consent.set("resource",ehs);
+  consent.set("scope","ehs:read");
+  const ehsCode=(await login()).get("code");
+  const other=await token({resource:ehs,grant_type:"authorization_code",code:ehsCode,redirect_uri:uri,code_verifier:verifier});
+  assert.ok(other.access_token);
+  assert.match(other.scope,/ehs:read/);
+  assert.doesNotMatch(other.scope,/wiki:read/);
+  if (process.env.EHS_ENTRY) {
+    const worker = await mf.getWorker("ehs");
+    const list = access=>worker.fetch(ehs,{method:"POST",headers:{Authorization:"Bearer "+access},
+      body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/list"})});
+    assert.equal((await list(first.access_token)).status,401);
+    assert.equal((await list(other.access_token)).status,200);
+  }
   if (process.env.WIKI_ENTRY) {
     const worker = await mf.getWorker("wiki");
     const search = value=>worker.fetch(wiki,{method:"POST",headers:value?{Authorization:"Bearer "+value}:{},
@@ -90,6 +111,7 @@ test("GitHub consent, member-only issuance and revocation on refresh", async t =
     assert.deepEqual(resource.authorization_servers,[issuer]);
     assert.equal((await search("invalid")).status,401);
     assert.equal((await search("a".repeat(64))).status,401);
+    assert.equal((await search(other.access_token)).status,401);
     const response = await search(first.access_token);
     assert.equal(response.status,200);
     assert.equal((await response.json()).result.structuredContent.result[0].path,"wiki/concepts/throughput.md");
