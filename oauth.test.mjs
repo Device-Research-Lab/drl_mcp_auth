@@ -12,7 +12,7 @@ test("GitHub consent, member-only issuance and revocation on refresh", async t =
   if (process.env.WIKI_ENTRY) {
     const wikiBundle = await build({entryPoints:[process.env.WIKI_ENTRY],bundle:true,write:false,format:"esm",external:["cloudflare:*","node:*"]});
     servers.push({name:"wiki",modules:true,script:wikiBundle.outputFiles[0].text,compatibilityDate:"2026-03-01",
-      compatibilityFlags:["nodejs_compat"],serviceBindings:{AUTH_SERVER:"auth"}, bindings:{LAB_WIKI_MCP_TOKEN:"a".repeat(64)}});
+      compatibilityFlags:["nodejs_compat"],serviceBindings:{AUTH_SERVER:"auth"}});
   }
   const mf = new Miniflare({workers:[{name:"auth",
     modules:true, compatibilityFlags:["global_fetch_strictly_public"], script:bundle.outputFiles[0].text, compatibilityDate:"2026-03-01",
@@ -89,11 +89,10 @@ test("GitHub consent, member-only issuance and revocation on refresh", async t =
     assert.equal(resource.resource,wiki);
     assert.deepEqual(resource.authorization_servers,[issuer]);
     assert.equal((await search("invalid")).status,401);
-    for (const credential of [first.access_token,"a".repeat(64)]) {
-      const response = await search(credential);
-      assert.equal(response.status,200);
-      assert.equal((await response.json()).result.structuredContent.result[0].path,"wiki/concepts/throughput.md");
-    }
+    assert.equal((await search("a".repeat(64))).status,401);
+    const response = await search(first.access_token);
+    assert.equal(response.status,200);
+    assert.equal((await response.json()).result.structuredContent.result[0].path,"wiki/concepts/throughput.md");
   }
   const next=await token({grant_type:"refresh_token",refresh_token:first.refresh_token});
   assert.ok(next.access_token);

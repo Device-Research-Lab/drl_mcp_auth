@@ -8,13 +8,13 @@ The first protected resource is the [literature wiki](https://github.com/Device-
 2. In the lab Cloudflare account create a dedicated Workers KV namespace. Save its ID as OAUTH_KV_ID in this repository’s Actions secrets. The all-zero ID in wrangler.json is for dry runs. The deploy script inserts the real ID at release time.
 3. Save DRL_GITHUB_CLIENT_ID and DRL_GITHUB_CLIENT_SECRET in this repository only. Provide CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN for the account hosting both Workers. If organization secrets are unavailable to a private repository, supply them as repository secrets. Keep credentials out of Git and diagnostic logs.
 4. Run **Actions → Test and deploy DRL OAuth → Run workflow** on main. Pushes only test and check configuration. Verify the issuer's `/.well-known/oauth-authorization-server` before releasing the wiki service binding.
-5. Deploy the reviewed wiki integration. Add the original wiki URL as an OAuth connection with no static Authorization header. Use a separate alias for the initial sign-in. Confirm consent, GitHub authorization, tool discovery and a search for throughput. Confirm an account outside the lab is refused.
+5. Deploy the reviewed wiki integration. Add the original wiki URL as an OAuth connection with no static Authorization header. Reuse an existing OAuth alias when available. Confirm consent, GitHub authorization, tool discovery and a search for throughput. Confirm an account outside the lab is refused.
 
 ## Trust and operation
 
 [Cloudflare's OAuth provider](https://developers.cloudflare.com/agents/model-context-protocol/protocol/authorization/) handles registration, PKCE, consent transactions, discovery and grant storage. The GitHub OAuth app requests read:org to check active membership in Device-Research-Lab. GitHub credentials remain in the authorization Worker’s encrypted grant. The wiki receives only the validated audience, expiry and read scope via a service binding.
 
-Access tokens last one hour. Renewal checks membership with GitHub and refreshes expiring upstream credentials as needed. Grants expire after 30 days. Removal can leave an existing access token usable until expiry. The wiki's temporary shared-key path bypasses membership checks until retired. Remove that path and rotate the old key once clients migrate. Restrict write access to deployment workflows, Worker configuration and KV. Monitor KV quotas and request failures. Disable request logging of sensitive callback parameters.
+Access tokens last one hour. Renewal checks membership with GitHub and refreshes expiring upstream credentials as needed. Grants expire after 30 days. Removal can leave an existing access token usable until expiry. The wiki requires OAuth. Never roll back to a release that accepts static reader keys. Restrict write access to deployment workflows, Worker configuration and KV. Monitor KV quotas and request failures. Disable request logging of sensitive callback parameters.
 
 ## Development
 
